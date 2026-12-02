@@ -6,7 +6,8 @@ Each skill folder contains its documentation:
 | Skill | Purpose |
 |---|---|
 | [commit](skills/commit/README.md) | Write commit messages with a `Models:` trailer |
-| [delegate](skills/delegate/README.md) | Delegate tasks to agents |
+| [claude-delegate](skills/claude-delegate/README.md) | Orchestrate tasks to subagents, token-efficiently |
+| [copilot-delegate](skills/copilot-delegate/README.md) | Delegate tasks across available Copilot models |
 | [fix-cves](skills/fix-cves/SKILL.md) | Triage dependency advisories and review upgrade decisions |
 | [improve-codebase-general](skills/improve-codebase-general/README.md) | Find opportunities to improve code structure |
 
@@ -22,13 +23,14 @@ The `hooks/` folder contains Copilot CLI hooks:
 |---|---|
 | [require-tc-commit](hooks/require-tc-commit.mjs) | Block a `git commit` that has no `Models:` trailer, so that agents use `/tc:commit` |
 
-To install a hook in all repositories, link its `.json` and `.mjs` files into `~/.copilot/hooks/`:
+To install a hook in all repositories, copy its `.json` and `.mjs` files into `~/.copilot/hooks/`:
 
 ```sh
-ln -s "$PWD/hooks/require-tc-commit.json" "$PWD/hooks/require-tc-commit.mjs" ~/.copilot/hooks/
+rm -f ~/.copilot/hooks/require-tc-commit.json ~/.copilot/hooks/require-tc-commit.mjs
+cp hooks/require-tc-commit.json hooks/require-tc-commit.mjs ~/.copilot/hooks/
 ```
 
 `plugin.json` and `skills/` preserve the installed plugin layout.
 This repository is the source of truth.
-Install the plugin as a symlink, so that it cannot drift: `ln -s "$PWD" ~/.copilot/plugins/tc`.
+The installed plugin remains unchanged until you update it from this repository.
 The imported skills can refer to other skills that you must install separately.
