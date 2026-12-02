@@ -2,7 +2,8 @@
 
 This skill writes a commit message in the `caveman-commit` style.
 It always adds a `Models:` trailer.
-The trailer lists all models that the session used.
+The trailer lists only the models that made the commit.
+These are the orchestrator models of the task and the models of the subagents whose work is in the commit.
 
 ## Usage
 
@@ -14,7 +15,9 @@ It does not stage or commit files.
 
 In Copilot CLI, the skill reads the local session store table `assistant_usage_events`.
 This table records the real model of each call, also in Auto mode and in subagents.
-In other agents, the agent lists its own model and the models of its subagents.
+The skill limits the query to the turns of the task and to the calls after the previous commit.
+Then it keeps the orchestrator calls and the subagents whose work is in the staged diff.
+In other agents, the agent lists its own model and the models of the subagents whose work is in the commit.
 If no data is available, the skill asks you for the models.
 
 ## Example
