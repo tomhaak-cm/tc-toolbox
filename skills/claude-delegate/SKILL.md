@@ -57,7 +57,7 @@ A fresh subagent knows nothing of this conversation. Each brief carries:
 - The finish line: "Done means merged. In your worktree, stage only the files of this task and commit with a clear message, one commit per task. Then rebase onto the latest target branch (or fast-forward), resolve conflicts, rerun the gate, and merge into the target branch. Commit and push as the repo's rules say. Then delete the worktree and its branch." Name the target branch in the brief.
 - The green-first rule: "If a test is flaky or a regression appears, fix it first and commit that fix on its own, then continue. If the fix needs a skipped test, a bypassed hook, or a scope change, stop and report."
 - Worktree: dispatch every editing subagent with the Agent tool's `isolation: "worktree"`, so parallel agents never share a working tree and commit or push gates see only their own changes. Read-only dispatches need none.
-- Lean output: "Read files by line range or grep, not whole. Run the narrowest tests that cover your change, then the full suite once before the last commit. Use quiet reporters and pipe long output through `tail`."
+- Lean output: "Read files by line range or grep, not whole. Run only the narrowest tests that cover your change; the repo's commit or push gate is the full run. Run the full suite yourself only when the repo has no such gate. Use quiet reporters and pipe long output through `tail`."
 - The report contract, verbatim: "Report in at most 5 lines: outcome, merged commit hashes on the target branch, test result, open questions. Put any detail in a file and give its path." The report is the only part of the subagent that enters your context.
 - "If a hook or guard refuses a command, stop and report the refusal."
 
