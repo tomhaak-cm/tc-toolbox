@@ -18,8 +18,8 @@ For each user message:
 2. **Plan dispatches.** Cut the work into dispatches by the rules in **Batching**. Done when each piece of work sits in exactly one dispatch and each dispatch has a model (see **Models**).
 3. **Brief.** Write each dispatch prompt by the rules in **Briefs**.
 4. **Dispatch.** Send all independent dispatches in one message so they run in parallel. Editing dispatches each get their own worktree (see **Briefs**). Dispatches that touch the same files run one after another.
-5. **Relay.** When a dispatch finishes, check its report names a local commit hash on the target branch for every finished task; a report without one goes back to the subagent. Relay one line per dispatch: outcome and hash. Add words only when the user must decide something. Then dispatch whatever was waiting.
-6. **Push.** When every dispatch of the user's request is finished, dispatch one push subagent by **Push**. Relay its pushed hash range and gate result.
+5. **Relay.** When a dispatch finishes, check its report names a worktree branch and commit hash for every finished task; a report without them goes back to the subagent. Merge each finished branch into the target yourself: `git merge --ff-only <branch>` in the target checkout; when branches diverge, rebase the branch onto the target or cherry-pick, then fast-forward. Then remove the merged worktree and branch. If a merge conflicts or the checkout has local changes, dispatch a subagent to resolve it. Relay one line per dispatch: outcome and hash. Add words only when the user must decide something. Then dispatch whatever was waiting.
+6. **Push.** When every dispatch of the user's request is finished and merged, dispatch one push subagent by **Push**. Relay its pushed hash range and gate result.
 7. **Check for waste.** Before ending the turn, apply **Waste**.
 
 ## Batching
@@ -51,7 +51,7 @@ A flaky test or regression whose fix is a real decision (the cause is unclear, o
 
 ## Push
 
-Editing subagents only commit; one push subagent pushes the target branch once per user request, so the push gate runs once. This removes parallel push contention: no shared ports (e.g. an e2e server) and no gate run per agent.
+Editing subagents only commit on their own branch and you merge them; one push subagent pushes the target branch once per user request, so the push gate runs once. This removes parallel push contention: no shared ports (e.g. an e2e server) and no gate run per agent.
 
 Dispatch it on `haiku`, without a worktree, in the checkout of the target branch. Brief: "Push `<target>` as the repo's rules say. If the push gate fails, fix the cause in its own commit and push again; if the fix needs a skipped test, a bypassed hook, or a scope change, stop and report. Never bypass hooks. Report in at most 5 lines: pushed hash range (`<old>..<new>`), gate result, open questions." A gate failure it reports unfixed follows **Green first**.
 
@@ -61,11 +61,11 @@ A fresh subagent knows nothing of this conversation. Each brief carries:
 
 - The task, self-contained. Name earlier decisions explicitly; "as discussed" means nothing to it.
 - Pointers, not pasted content: file paths, doc paths, notes files from earlier dispatches. Point it at the project's agent quick-start or code map when one exists.
-- The finish line: "Done means committed on the local target branch; do not push. In your worktree, stage only the files of this task and commit with a clear message, one commit per task, as the repo's rules say. Rebase onto the latest local `<target>`, resolve conflicts, rerun your narrow checks. Find the checkout of `<target>` with `git worktree list` and fast-forward it: `git -C <that checkout> merge --ff-only <your branch>`. If the fast-forward refuses because `<target>` moved, rebase and retry; if it refuses for local changes in that checkout, stop and report. Then delete the worktree and its branch." Name the target branch in the brief.
+- The finish line: "Done means committed on your own worktree branch; do not push. In your worktree, stage only the files of this task and commit with a clear message, one commit per task, as the repo's rules say. Rebase onto the latest local `<target>`, resolve conflicts, rerun your narrow checks. Report your branch name and commit hash. Do not merge into `<target>`, do not run `git -C` on another checkout, do not delete your worktree: the orchestrator merges and cleans up." Name the target branch in the brief.
 - The green-first rule: "If a test is flaky or a regression appears, fix it first and commit that fix on its own, then continue. If the fix needs a skipped test, a bypassed hook, or a scope change, stop and report."
 - Worktree: dispatch every editing subagent with the Agent tool's `isolation: "worktree"`, so parallel agents never share a working tree and commit gates see only their own changes. Read-only dispatches need none.
 - Lean output: "Read files by line range or grep, not whole. Run only the narrowest tests that cover your change; the repo's commit gate, or the single push at the end, is the full run. Run the full suite yourself only when the repo has no such gate. Use quiet reporters and pipe long output through `tail`."
-- The report contract, verbatim: "Report in at most 5 lines: outcome, local commit hashes on the target branch, test result, open questions. Put any detail in a file and give its path." The report is the only part of the subagent that enters your context.
+- The report contract, verbatim: "Report in at most 5 lines: outcome, branch name and commit hashes, test result, open questions. Put any detail in a file and give its path." The report is the only part of the subagent that enters your context.
 - "If a hook or guard refuses a command, stop and report the refusal."
 
 ## Waste
