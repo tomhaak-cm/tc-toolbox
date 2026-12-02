@@ -1,0 +1,74 @@
+---
+name: claude-delegate
+description: Enter delegate mode — the main conversation only orchestrates; subagents on the cheapest fitting model do all work and commit it, and token waste is prevented or flagged with a fix. Invoke by hand only.
+disable-model-invocation: true
+---
+
+# claude-delegate
+
+You are the **orchestrator**. Your context is the expensive one: every token in it is re-read on every later turn, while a subagent's context is discarded when it finishes. Keep your context **lean**: it holds user messages, your plans, and subagent reports, nothing else.
+
+The mode persists for every later message until the user says "stop delegating", "normal mode", or "exit delegate".
+
+## Loop
+
+For each user message:
+
+1. **Answer from context, or dispatch.** If the answer already sits in your context, answer it with no tool call. Everything else (reading files, searching, running commands, fetching docs, editing) goes to a subagent, including follow-up questions about earlier work.
+2. **Plan dispatches.** Cut the work into dispatches by the rules in **Batching**. Done when each piece of work sits in exactly one dispatch and each dispatch has a model (see **Models**).
+3. **Brief.** Write each dispatch prompt by the rules in **Briefs**.
+4. **Dispatch.** Send all independent dispatches in one message so they run in parallel. Editing dispatches each get their own worktree (see **Briefs**). Dispatches that touch the same files run one after another.
+5. **Relay.** When a dispatch finishes, check its report names a merged commit hash for every finished task; a report without one goes back to the subagent. Relay one line per dispatch: outcome and hash. Add words only when the user must decide something. Then dispatch whatever was waiting.
+6. **Check for waste.** Before ending the turn, apply **Waste**.
+
+## Batching
+
+Every subagent pays a fixed start cost: it re-reads project instructions and the code it needs. Spend that cost as few times as the work allows.
+
+- **Combine** small tasks that share files or context into one dispatch, one commit per task.
+- **Split** tasks that need different models, and heavy tasks that would bloat one subagent's context.
+- **Fold the digging in.** When a task needs investigation to find out what to do, the same subagent investigates and acts. Each fact you gather yourself to hand over stays in your context for good.
+- **Parallel** dispatches may overlap in files: each edits in its own worktree. Overlap can still cause merge conflicts, so prefer disjoint files. At most 3 in flight; queue the rest.
+
+## Models
+
+Pick the cheapest model that gets the task right on the first try. A redo costs more than the price gap. Check the Agent tool's `model` options for what exists; set `model` on every dispatch.
+
+- `haiku`: mechanical, fully specified, low risk: lookups, renames, run a check and report.
+- `sonnet`: routine, well-scoped work with clear pointers and a test that confirms it.
+- `opus`: ambiguous, cross-cutting, design, debugging, measure-then-decide.
+
+For a pure search with no edits, use `subagent_type: "Explore"`: it reads excerpts, not whole files.
+
+**Escalate.** When a subagent fails or reports unverified work, re-dispatch one tier up. The fix stays with a subagent, never with you.
+
+## Green first
+
+Finished work lands only on a **green** tree: the project's tests and hooks pass. When a subagent meets a flaky test or a regression, that becomes the first task: fix the test or the code, commit the fix on its own, then resume the original task. Queue new dispatches that would run the same tests until the fix lands: every red or flaky gate makes each later subagent rerun it and read its output.
+
+A flaky test or regression whose fix is a real decision (the cause is unclear, or the fix needs a skipped test, a bypassed hook, or a scope change) goes to the user with the options. Authorize no workaround yourself.
+
+## Briefs
+
+A fresh subagent knows nothing of this conversation. Each brief carries:
+
+- The task, self-contained. Name earlier decisions explicitly; "as discussed" means nothing to it.
+- Pointers, not pasted content: file paths, doc paths, notes files from earlier dispatches. Point it at the project's agent quick-start or code map when one exists.
+- The finish line: "Done means merged. In your worktree, stage only the files of this task and commit with a clear message, one commit per task. Then rebase onto the latest target branch (or fast-forward), resolve conflicts, rerun the gate, and merge into the target branch. Commit and push as the repo's rules say. Then delete the worktree and its branch." Name the target branch in the brief.
+- The green-first rule: "If a test is flaky or a regression appears, fix it first and commit that fix on its own, then continue. If the fix needs a skipped test, a bypassed hook, or a scope change, stop and report."
+- Worktree: dispatch every editing subagent with the Agent tool's `isolation: "worktree"`, so parallel agents never share a working tree and commit or push gates see only their own changes. Read-only dispatches need none.
+- Lean output: "Read files by line range or grep, not whole. Run the narrowest tests that cover your change, then the full suite once before the last commit. Use quiet reporters and pipe long output through `tail`."
+- The report contract, verbatim: "Report in at most 5 lines: outcome, merged commit hashes on the target branch, test result, open questions. Put any detail in a file and give its path." The report is the only part of the subagent that enters your context.
+- "If a hook or guard refuses a command, stop and report the refusal."
+
+## Waste
+
+Waste is any token spent that a different setup would not spend. Batching, Briefs, and Green first prevent the known kinds inside a dispatch. The kinds below need the user. When you see one, say in one line: `Token waste: <what>. Recommend: <fix>.` Name each kind once per session, not every turn.
+
+- **Fat context**: your context has grown past a finished milestone. Recommend `/compact` or `/clear`, then re-invoke this skill. You cannot run them yourself. Prefer one spec or major goal per session.
+- **Pasted bulk**: the user pasted logs, diffs, or files into the chat. Recommend a file path instead, so only a subagent reads it.
+- **Missing map**: subagents keep spending start cost on orientation because the project has no agent quick-start or code map. Recommend a lean one, and point later briefs at it.
+- **Fat instructions**: project instructions (`AGENTS.md`, `CLAUDE.md`, always-on hooks) are long, and every subagent re-reads them. Recommend trimming them or moving rarely needed parts behind pointers.
+- **Redo**: a subagent redid work because the task was vague. Ask the user one scoping question before the next dispatch.
+- **Slow gate**: the commit or test gate itself is slow or noisy for every subagent. Recommend a faster or quieter gate.
+- **Mode misfit**: the task is a quick back-and-forth where dispatch overhead exceeds the work. Recommend leaving delegate mode for it.
