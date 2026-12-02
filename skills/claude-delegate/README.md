@@ -15,7 +15,8 @@ In delegate mode, the orchestrator:
 - Picks the cheapest model that fits each subagent.
 - Runs independent subagents in parallel, at most three at a time.
 - Gives each editing subagent its own git worktree, so parallel agents never share a working tree.
-- Requires one commit for each finished task, merged back into the target branch; the worktree and branch are then deleted.
+- Requires one commit for each finished task, fast-forwarded into the local target branch; the worktree and branch are then deleted.
+- Pushes once, with one push subagent, after all tasks finish. The push gate runs one time.
 - Fixes flaky tests and regressions first, before other work continues.
 - Keeps each subagent report to five lines or fewer.
 - Tells you when tokens are wasted, with a recommendation.
