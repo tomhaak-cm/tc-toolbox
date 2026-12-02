@@ -30,5 +30,5 @@ ln -s "$PWD/hooks/require-tc-commit.json" "$PWD/hooks/require-tc-commit.mjs" ~/.
 
 `plugin.json` and `skills/` preserve the installed plugin layout.
 This repository is the source of truth.
-The installed plugin remains unchanged until you update it from this repository.
+Install the plugin as a symlink, so that it cannot drift: `ln -s "$PWD" ~/.copilot/plugins/tc`.
 The imported skills can refer to other skills that you must install separately.
