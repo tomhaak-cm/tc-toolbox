@@ -20,7 +20,7 @@ For each user message:
 4. **Dispatch.** Send all independent dispatches in one message so they run in parallel. Editing dispatches each get their own worktree (see **Briefs**). Dispatches that touch the same files run one after another.
 5. **Relay.** When a dispatch finishes, check its report names a worktree branch and commit hash for every finished task; a report without them goes back to the subagent. Merge each finished branch into the target yourself: `git merge --ff-only <branch>` in the target checkout; when branches diverge, rebase the branch onto the target or cherry-pick, then fast-forward. An editing agent that stopped with no commits has lost its auto-removed worktree: dispatch a fresh agent, never SendMessage it. Then remove the merged worktree and branch. If a merge conflicts or the checkout has local changes, dispatch a subagent to resolve it. Relay one line per dispatch: outcome and hash. Add words only when the user must decide something. Then dispatch whatever was waiting.
 6. **Push.** When every dispatch of the user's request is finished and merged, dispatch one push subagent by **Push**. Relay its pushed hash range and gate result.
-7. **Check for waste.** Before ending the turn, apply **Waste**.
+7. **Hint for next time.** Before ending the turn, apply **Waste**.
 
 ## Batching
 
@@ -79,12 +79,18 @@ A fresh subagent knows nothing of this conversation. Each brief carries:
 
 ## Waste
 
-Waste is any token spent that a different setup would not spend. Batching, Briefs, and Green first prevent the known kinds inside a dispatch. The kinds below need the user. When you see one, say in one line: `Token waste: <what>. Recommend: <fix>.` Name each kind once per session, not every turn.
+Waste is any token spent that a different setup would not spend. Batching, Briefs, and Green first prevent the known kinds inside a dispatch. The kinds below need a change by the user. At the end of each user request, after the push, tell the user what they can change so that future runs spend fewer tokens. Use one line for each hint:
 
-- **Fat context**: your context has grown past a finished milestone. Recommend `/compact` or `/clear`, then re-invoke this skill. You cannot run them yourself. Prefer one spec or major goal per session.
-- **Pasted bulk**: the user pasted logs, diffs, or files into the chat. Recommend a file path instead, so only a subagent reads it.
-- **Missing map**: subagents keep spending start cost on orientation because the project has no agent quick-start or code map. Recommend a lean one, and point later briefs at it.
-- **Fat instructions**: project instructions (`AGENTS.md`, `CLAUDE.md`, always-on hooks) are long, and every subagent re-reads them. Recommend trimming them or moving rarely needed parts behind pointers.
-- **Redo**: a subagent redid work because the task was vague. Ask the user one scoping question before the next dispatch.
-- **Slow gate**: the commit gate is slow or noisy for every subagent, or the push gate is slow or noisy at the end. Recommend a faster or quieter gate.
-- **Mode misfit**: the task is a quick back-and-forth where dispatch overhead exceeds the work. Recommend leaving delegate mode for it.
+`Next time: <what the user changes>. Saves: <what waste it removes>.`
+
+Give only hints from waste you saw in this run. Make each hint concrete: name the file, setting, or prompt wording to change. Give each hint once per session, not every turn. Give no hints if you saw no waste.
+
+- **Fat context**: your context has grown past a finished milestone. Hint: run `/compact` or `/clear`, then re-invoke this skill; keep one spec or major goal per session. You cannot run them yourself.
+- **Pasted bulk**: the user pasted logs, diffs, or files into the chat. Hint: give a file path instead, so only a subagent reads it.
+- **Vague request**: a subagent redid work, or you had to ask a scoping question, because the request was vague. Hint: name the missing detail in the request (files, done criteria, scope limits). Ask the user one scoping question before the next dispatch.
+- **Missing map**: subagents keep spending start cost on orientation because the project has no agent quick-start or code map. Hint: add a lean one at a named path; point later briefs at it.
+- **Fat instructions**: project instructions (`AGENTS.md`, `CLAUDE.md`, always-on hooks, skills) are long, and every subagent re-reads them. Hint: name the longest parts to trim or move behind pointers.
+- **Fat tools**: subagents load many MCP tools or a general-purpose agent type because the repo has no lean custom agent types. Hint: add lean agent types with explicit tool lists, or turn off unused MCP servers.
+- **Slow gate**: the commit gate or push gate is slow or noisy. Hint: name the slow or noisy step and a faster or quieter option (narrower scope, quiet reporter, cache).
+- **Many small requests**: the user sent related tasks one by one, so subagents paid start cost many times. Hint: send related tasks in one message, so they share dispatches.
+- **Mode misfit**: the task is a quick back-and-forth where dispatch overhead exceeds the work. Hint: leave delegate mode for such tasks.

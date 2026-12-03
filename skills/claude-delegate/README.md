@@ -19,7 +19,7 @@ In delegate mode, the orchestrator:
 - Pushes once, with one push subagent, after all tasks finish. The push gate runs one time.
 - Fixes flaky tests and regressions first, before other work continues.
 - Keeps each subagent report to five lines or fewer.
-- Tells you when tokens are wasted, with a recommendation.
+- At the end of each request, tells you what you can change so that future runs use fewer tokens.
 
 ## Requirements
 
