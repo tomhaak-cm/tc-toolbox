@@ -42,7 +42,6 @@ We also use these external tools and skills:
 
 | Tool | Purpose |
 |---|---|
-| [caveman](https://github.com/JuliusBrussee/caveman) | Gives the `caveman-commit` rules that the `commit` skill uses |
 | [ponytail](https://github.com/DietrichGebert/ponytail) | Guides agents toward simple solutions and less code |
 | [Matt Pocock skills](https://www.skills.sh/mattpocock/skills) | Provides agent skills for code review, debugging, and testing |
 | [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | Gives agents current web platform guidance and browser compatibility data |

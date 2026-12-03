@@ -1,6 +1,6 @@
 # Commit
 
-This skill writes a commit message in the `caveman-commit` style.
+This skill writes a short Conventional Commits message.
 It always adds a `Models:` trailer.
 The trailer lists only the models that made the commit.
 These are the orchestrator models of the task and the models of the subagents whose work is in the commit.
@@ -27,7 +27,3 @@ feat(api): add GET /users/:id/profile
 
 Models: claude-opus-5.5, gpt-6-luna
 ```
-
-## Requirements
-
-Install the `caveman-commit` skill. This skill uses its rules.

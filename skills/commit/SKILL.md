@@ -1,14 +1,19 @@
 ---
 name: commit
-description: Write a caveman-commit style message and always add a `Models:` trailer that lists the models that made the commit (the orchestrator and the subagents whose work it contains), including Auto-mode picks. Use when the user invokes /tc:commit or asks for a commit message with models.
+description: Write a short Conventional Commits message and always add a `Models:` trailer that lists the models that made the commit (the orchestrator and the subagents whose work it contains), including Auto-mode picks. Use when the user invokes /tc:commit or asks for a commit message with models.
 ---
 
 # commit
 
-Write the commit message with all `caveman-commit` rules: Conventional
-Commits, terse subject, body only when the why is not obvious.
-This skill is the user rule that `caveman-commit` allows for an
-AI-attribution trailer. It adds exactly one extra trailer:
+Write the commit message with these rules:
+
+- Use Conventional Commits: `type(scope): subject`.
+- Write the subject in the imperative mood, in 50 characters or fewer, with no period.
+- Make the subject say what changed. Never write "address review feedback".
+- Add a body only when the subject does not show why. Wrap it at 72 characters.
+- Add no AI attribution except the trailers below.
+
+Add exactly one extra trailer:
 
 ```
 Models: <model-a>, <model-b>
