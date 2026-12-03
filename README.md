@@ -34,3 +34,16 @@ cp hooks/require-tc-commit.json hooks/require-tc-commit.mjs ~/.copilot/hooks/
 This repository is the source of truth.
 The installed plugin remains unchanged until you update it from this repository.
 The imported skills can refer to other skills that you must install separately.
+
+## Other tools
+
+We also use these external tools and skills:
+
+| Tool | Purpose |
+|---|---|
+| [caveman](https://github.com/JuliusBrussee/caveman) | Shortens agent responses to reduce token use |
+| [ponytail](https://github.com/DietrichGebert/ponytail) | Guides agents toward simple solutions and less code |
+| [Matt Pocock skills](https://www.skills.sh/mattpocock/skills) | Provides agent skills for code review, debugging, and testing |
+| [SimpleEnglish](https://github.com/AminBlg/SimpleEnglish) | Guides agents to write plain technical English based on ASD-STE100 |
+| [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | Gives agents current web platform guidance and browser compatibility data |
+| [RTK](https://github.com/rtk-ai/rtk) | Reduces token use by filtering command output for coding agents |
