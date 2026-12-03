@@ -10,7 +10,7 @@ Each skill folder contains its documentation:
 | [copilot-delegate](skills/copilot-delegate/README.md) | Delegate tasks across available Copilot models |
 | [fix-cves](skills/fix-cves/SKILL.md) | Triage dependency advisories and review upgrade decisions |
 | [improve-codebase-general](skills/improve-codebase-general/README.md) | Find opportunities to improve code structure |
-| [ste-write](skills/ste-write/README.md) | Write short, clear prose in Simple English without AI slop |
+| [ste-focus](skills/ste-focus/README.md) | Write short, clear, scannable answers in Simple English without AI slop |
 
 The `tools/` folder contains standalone scripts. They are not skills:
 
