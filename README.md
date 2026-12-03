@@ -10,6 +10,7 @@ Each skill folder contains its documentation:
 | [copilot-delegate](skills/copilot-delegate/README.md) | Delegate tasks across available Copilot models |
 | [fix-cves](skills/fix-cves/SKILL.md) | Triage dependency advisories and review upgrade decisions |
 | [improve-codebase-general](skills/improve-codebase-general/README.md) | Find opportunities to improve code structure |
+| [ste-write](skills/ste-write/README.md) | Write short, clear prose in Simple English without AI slop |
 
 The `tools/` folder contains standalone scripts. They are not skills:
 
@@ -41,9 +42,8 @@ We also use these external tools and skills:
 
 | Tool | Purpose |
 |---|---|
-| [caveman](https://github.com/JuliusBrussee/caveman) | Shortens agent responses to reduce token use |
+| [caveman](https://github.com/JuliusBrussee/caveman) | Gives the `caveman-commit` rules that the `commit` skill uses |
 | [ponytail](https://github.com/DietrichGebert/ponytail) | Guides agents toward simple solutions and less code |
 | [Matt Pocock skills](https://www.skills.sh/mattpocock/skills) | Provides agent skills for code review, debugging, and testing |
-| [SimpleEnglish](https://github.com/AminBlg/SimpleEnglish) | Guides agents to write plain technical English based on ASD-STE100 |
 | [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | Gives agents current web platform guidance and browser compatibility data |
 | [RTK](https://github.com/rtk-ai/rtk) | Reduces token use by filtering command output for coding agents |
