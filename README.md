@@ -36,6 +36,16 @@ This repository is the source of truth.
 The installed plugin remains unchanged until you update it from this repository.
 The imported skills can refer to other skills that you must install separately.
 
+## Load the plugin in Copilot CLI
+
+Start Copilot from your working folder. Pass the absolute path to your checkout of this repository:
+
+```sh
+copilot --plugin-dir /path/to/tc-toolbox
+```
+
+Use the flag each time you start Copilot. Copilot loads the plugin from the checkout, so you do not need to install or update a copy.
+
 ## Other tools
 
 We also use these external tools and skills:
