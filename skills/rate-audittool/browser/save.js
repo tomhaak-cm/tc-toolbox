@@ -1,8 +1,13 @@
 // Saves each rating group in turn, reopens its CVE, and compares the stored fields with the input.
+/**
+ * @param {{ runId: string, groups: { cve: string, rows: string[][], state: string, justification?: string, response?: string, details: string }[] }} input
+ */
 async ({ runId, groups }) => {
+  /** @param {{ project: string, version: string }} row */
   const key = ({ project, version }) => `${project}@${version}`;
   const readRows = () => projectRows().map(parseRow);
 
+  /** @param {typeof groups[number]} args */
   const saveGroup = async (args) => {
     const wanted = new Set(args.rows.map((row) => row.join("@")));
     if (!(await openCve(args.cve))) return { ok: false, error: `could not open ${args.cve}` };
@@ -11,13 +16,14 @@ async ({ runId, groups }) => {
     if (unmatched.length) return { ok: false, error: "missing or duplicate project rows", unmatched };
     for (const row of rows) {
       const box = row.element.querySelector("input");
-      if (box.checked !== wanted.has(key(row))) box.click();
+      if (box && box.checked !== wanted.has(key(row))) box.click();
     }
     await wait(200);
 
+    /** @type {Record<string, string>} */
     const expected = { state: args.state, details: args.details };
     setValue(field("state"), args.state);
-    for (const name of ["justification", "response"]) {
+    for (const name of /** @type {const} */ (["justification", "response"])) {
       if (!args[name]) continue;
       if (!(await until(() => !field(name).disabled, 3000))) {
         return { ok: false, error: `${name} is disabled` };
@@ -49,7 +55,7 @@ async ({ runId, groups }) => {
     }
 
     await wait(1000);
-    if (!(await openCve(args.cve))) return { ok: false, error: "saved, but could not reopen the CVE to verify" };
+    if (!(await openCve(args.cve))) return { ok: false, unverified: true, error: "saved, but could not reopen the CVE to verify" };
     const reopened = readRows();
     const mismatches = [];
     const verified = [];
@@ -60,7 +66,7 @@ async ({ runId, groups }) => {
         continue;
       }
       const saved = await loadRating(matching[0]);
-      const wrong = Object.keys(expected).filter((name) => saved?.[name] !== expected[name]);
+      const wrong = Object.keys(expected).filter((name) => saved?.[/** @type {keyof SavedRating} */ (name)] !== expected[name]);
       if (wrong.length) mismatches.push({ row: id, wrong, saved });
       else verified.push(id);
     }
@@ -75,5 +81,6 @@ async ({ runId, groups }) => {
       results.push({ cve: group.cve, ok: false, error: String(error.message ?? error) });
     }
   }
+  await restoreFilters();
   return { runId, ok: results.every((result) => result.ok), results };
 }

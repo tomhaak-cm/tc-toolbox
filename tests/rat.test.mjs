@@ -109,10 +109,10 @@ test("suggests the saved rating of the same trace without overriding current evi
     if (args[0] === "show") return lock(args[1].startsWith("origin/master") ? "4.1.1" : "4.1.2");
     return "";
   };
-  const state = {};
-  const output = plan(collected, "/repos", git, () => null, { state, evidence: "" });
+  const components = {};
+  const output = plan(collected, "/repos", git, () => null, { components, evidence: "" });
   assert.match(output, /suggested rating: NOT_AFFECTED \/ CODE_NOT_REACHABLE from studio-client-workspace@9999\.1 \(same dependency path, verify reachability at this ref\)/);
-  assert.doesNotThrow(() => validateSave({ ...valid, ...state, rows: ["studio-client-workspace@2512.1.4"] }));
+  assert.deepEqual(components, { "CVE-1": ["tar"] });
   const noTrace = plan(collected, "/repos", () => "", () => null, { evidence: "" });
   assert.doesNotMatch(noTrace, /suggested rating/);
 });
@@ -137,7 +137,7 @@ test("shows source imports of an aliased affected package", () => {
 test("saves only exact selections and verifies every requested row after reopening", async () => {
   const source = readFileSync(new URL("../skills/rate-audittool/browser/save.js", import.meta.url), "utf8");
   const group = { cve: "CVE-1", rows: [["studio-client-target", "main"]], state: "IN_TRIAGE", details };
-  const run = async ({ wrongSelection = false, missingOnReopen = false } = {}) => {
+  const run = async ({ wrongSelection = false, missingOnReopen = false, reopenFails = false } = {}) => {
     const makeRow = (project) => {
       const box = { checked: false, click() { this.checked = !this.checked; } };
       return { project, version: "main", box, get ticked() { return box.checked; }, element: { querySelector: () => box } };
@@ -148,7 +148,8 @@ test("saves only exact selections and verifies every requested row after reopeni
     let opens = 0;
     let writes = 0;
     const save = vm.runInNewContext(`(${source})`, {
-      openCve: async () => ++opens,
+      openCve: async () => (++opens === 2 && reopenFails ? null : opens),
+      restoreFilters: async () => {},
       projectRows: () => (opens === 2 && missingOnReopen ? [other] : [target, other]),
       parseRow: (row) => row,
       wait: async (ms) => {
@@ -175,6 +176,9 @@ test("saves only exact selections and verifies every requested row after reopeni
   assert.equal(missing.writes, 1);
   assert.equal(missing.result.ok, false);
   assert.deepEqual(missing.result.mismatches, [{ row: "studio-client-target@main", error: "missing project row" }]);
+  const unverified = await run({ reopenFails: true });
+  assert.equal(unverified.writes, 1);
+  assert.equal(unverified.result.unverified, true);
   const success = await run();
   assert.equal(success.writes, 1);
   assert.equal(success.result.ok, true);
@@ -213,7 +217,7 @@ test("isolates runs and records only verified evidence after saving", (t) => {
   assert.equal(existsSync(evidenceFile), false);
   const browserResult = {
     runId: path.basename(path.dirname(resultA)), ok: false,
-    results: [{ cve: good.cve, ok: true, saved: good.rows, mismatches: [] }, { cve: bad.cve, ok: false }],
+    results: [{ cve: good.cve, ok: true, saved: good.rows, mismatches: [] }, { cve: bad.cve, ok: false, unverified: true }],
   };
   writeJson(resultB, browserResult);
   const wrongRun = spawnSync(process.execPath, [rat, "record", resultB], { encoding: "utf8", env });
@@ -221,7 +225,7 @@ test("isolates runs and records only verified evidence after saving", (t) => {
   assert.match(wrongRun.stderr, /does not match this save run/);
   assert.equal(existsSync(evidenceFile), false);
   writeJson(resultA, browserResult);
-  cli("record", resultA);
+  assert.match(cli("record", resultA), /Saved but not verified: CVE-1\. Run ratings --cve CVE-1/);
   cli("record", resultA);
   const evidence = readFileSync(evidenceFile, "utf8");
   assert.deepEqual(evidenceFor(evidence, "fixture-a"), ["- Fixture fact."]);
@@ -234,4 +238,56 @@ test("reads and extends the evidence section of a component", () => {
   assert.deepEqual(evidenceFor(text, "tar"), ["- Old fact."]);
   assert.deepEqual(evidenceFor(appendEvidence(text, "tar", "New fact."), "tar"), ["- Old fact.", "- New fact."]);
   assert.match(appendEvidence(text, "ws", "Ws fact."), /## `ws`\n\n- Ws fact\.\n$/);
+});
+
+test("reports a failed ref lookup and asks Git once for each version", () => {
+  const row = { project: "studio-client-workspace", version: "2512.1.3", snapshot: false, subfolder: "cms" };
+  const cve = (id) => ({ id, severity: "HIGH", components: "tar@7.5.24", overview: "", references: [], rows: [row],
+    saved: [{ state: "NOT_AFFECTED", justification: "CODE_NOT_PRESENT", details: "Saved.", rows: ["studio-client-workspace@2512.1.3"] }] });
+  let lsRemote = 0;
+  const git = (_, args) => {
+    if (args[0] !== "ls-remote") return "";
+    lsRemote += 1;
+    throw Object.assign(new Error("failed"), { stderr: "fatal: unable to access origin\nmore" });
+  };
+  const output = plan({ cves: [cve("CVE-1"), cve("CVE-2")], skipped: [] }, "/repos", git, () => null, { evidence: "" });
+  assert.equal(lsRemote, 1);
+  assert.match(output, /cms 2512\.1\.3: ref lookup failed: fatal: unable to access origin\n/);
+  assert.match(output, /CVE-2 studio-client-workspace@2512\.1\.3: no Git ref, ask the user/);
+});
+
+const loadLib = (buttons = []) => {
+  const lib = readFileSync(new URL("../skills/rate-audittool/browser/lib.js", import.meta.url), "utf8");
+  const document = { querySelector: () => null, querySelectorAll: (selector) => (selector === "main button" ? buttons : []) };
+  return vm.runInNewContext(`${lib}\n({ parseRow, widenSteps, restoreFilters })`, { document, setTimeout: (done) => done() });
+};
+
+test("reads the state of a project row only from the row", () => {
+  const { parseRow } = loadLib();
+  const element = (text, { badge = false, box = { checked: true } } = {}) => ({
+    innerText: text, querySelector: (selector) => (selector === "button" ? (badge ? {} : null) : box),
+  });
+  assert.equal(parseRow(element("studio-client-a\n1.0 (SNAPSHOT)")).state, "Not Set");
+  assert.equal(parseRow(element("studio-client-a\n1.0", { badge: true })).state, "");
+  assert.equal(parseRow(element("studio-client-a\n1.0\nNot Affected", { badge: true })).state, "Not Affected");
+  const unticked = parseRow(element("studio-client-a\n1.0", { box: null }));
+  assert.equal(unticked.ticked, false);
+});
+
+test("restores the filters that openCve widened", async () => {
+  const filter = (label, on) => ({
+    textContent: label,
+    on,
+    getAttribute() { return String(this.on); },
+    click() {
+      this.on = !this.on;
+      if (this.on && label.endsWith("udited")) buttons.find((b) => b !== this && b.textContent.endsWith("udited")).on = false;
+    },
+  });
+  const buttons = [filter("New", true), filter("Aging", false), filter("Unaudited", true), filter("Audited", false)];
+  const { widenSteps, restoreFilters } = loadLib(buttons);
+  for (const widen of widenSteps) widen();
+  assert.deepEqual(buttons.map((b) => b.on), [false, false, false, true]);
+  await restoreFilters();
+  assert.deepEqual(buttons.map((b) => b.on), [true, false, true, false]);
 });

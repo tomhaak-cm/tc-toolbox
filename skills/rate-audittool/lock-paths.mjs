@@ -5,20 +5,35 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+/** @param {string} value */
 const unquote = (value) => value.trim().replace(/^'(.*)'$/, "$1");
+/** @param {string} key */
 const base = (key) => key.replace(/\(.*$/, "");
+/** @param {string} name @param {string} ref @returns {string} */
 const dependencyKey = (name, ref) => {
   const resolved = ref.replace(/^npm:/, "");
   return /^(?:@[^/@\s]+\/)?[^/@:\s]+@/.test(base(resolved)) ? resolved : `${name}@${ref}`;
 };
-const splitKey = (key) => {
-  const plain = base(key);
-  const at = plain.lastIndexOf("@");
-  return { name: plain.slice(0, at), version: plain.slice(at + 1) };
+// Splits "name@version" at the last "@". A leading "@" belongs to the scope of the name.
+/** @param {string} text @returns {{ name: string, version: string }} */
+export const splitAt = (text) => {
+  const at = text.lastIndexOf("@");
+  return at > 0 ? { name: text.slice(0, at), version: text.slice(at + 1) } : { name: text, version: "" };
 };
+/** @param {string} key */
+const splitKey = (key) => splitAt(base(key));
 
+/**
+ * @typedef {{ importer: string, group: string, key: string, alias?: string }} Importer
+ * @typedef {{ group: string, key: string, alias?: string, importers: string[], path: string }} Root
+ * @typedef {{ target: string, roots: Root[] }} PathResult
+ */
+
+/** @param {string} text @returns {{ importers: Importer[], parents: Map<string, Set<string>> }} */
 export function parseLock(text) {
+  /** @type {Importer[]} */
   const importers = [];
+  /** @type {Map<string, Set<string>>} */
   const parents = new Map();
   let section = null;
   let owner = null;
@@ -58,18 +73,21 @@ export function parseLock(text) {
   return { importers, parents };
 }
 
+/** @param {string} text @param {string} query @returns {PathResult[]} */
 export function findPaths(text, query) {
   const { importers, parents } = parseLock(text);
-  const at = query.lastIndexOf("@");
-  const [name, version] = at > 0 ? [query.slice(0, at), query.slice(at + 1)] : [query, null];
+  const { name, version } = splitAt(query);
+  /** @param {string} key */
   const matches = (key) => {
     const parsed = splitKey(key);
     return parsed.name === name && (!version || parsed.version === version);
   };
   const keys = new Set([...parents.keys(), ...importers.map((entry) => entry.key)]);
+  /** @type {PathResult[]} */
   const results = [];
   for (const target of [...keys].filter(matches)) {
     // Breadth-first search upward, so `next` holds the shortest path back to the target.
+    /** @type {Map<string, string | null>} */
     const next = new Map([[target, null]]);
     const queue = [target];
     while (queue.length) {
@@ -87,6 +105,7 @@ export function findPaths(text, query) {
       if (!roots.has(id)) roots.set(id, { group: entry.group, key: entry.key, alias: entry.alias, importers: [] });
       roots.get(id).importers.push(entry.importer);
     }
+    /** @param {string} key */
     const chain = (key) => {
       const steps = [];
       for (let step = key; step; step = next.get(step)) steps.push(base(step));
@@ -100,14 +119,16 @@ export function findPaths(text, query) {
   return results;
 }
 
-const SCOPES = { dependencies: "prod", devDependencies: "dev", optionalDependencies: "optional" };
+/** @type {Record<string, string>} */
+export const SCOPES = { dependencies: "prod", devDependencies: "dev", optionalDependencies: "optional" };
 
+/** @param {PathResult[]} results @returns {string} */
 export function format(results) {
   if (!results.length) return "not in lockfile\n";
   const lines = [];
   for (const { target, roots } of results) {
     lines.push(target);
-    const ordered = [...roots].sort((a, b) => (a.group === "devDependencies") - (b.group === "devDependencies"));
+    const ordered = [...roots].sort((a, b) => Number(a.group === "devDependencies") - Number(b.group === "devDependencies"));
     for (const root of ordered) {
       const where = root.importers.length === 1 ? root.importers[0] : `${root.importers.length} importers`;
       lines.push(`  ${SCOPES[root.group] ?? root.group} (${where}): ${root.path}${root.alias ? ` (via alias ${root.alias})` : ""}`);

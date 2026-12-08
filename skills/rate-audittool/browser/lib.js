@@ -1,6 +1,14 @@
 // Shared helpers. rat.mjs puts this file in front of each browser script.
+/**
+ * @typedef {HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement} FormField
+ * @typedef {{ project: string, version: string, snapshot: boolean, state: string, ticked: boolean, element: HTMLElement }} ProjectRow
+ * @typedef {{ state: string, justification: string, response: string, details: string }} SavedRating
+ */
+
+/** @param {number} ms */
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** @template T @param {() => T} check @returns {Promise<T | null>} */
 async function until(check, timeout = 10000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
@@ -11,28 +19,37 @@ async function until(check, timeout = 10000) {
   return null;
 }
 
+/** Sets the value through the native setter, so the page framework sees the change. @param {FormField} element @param {string} value */
 function setValue(element, value) {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value").set.call(element, value);
   element.dispatchEvent(new Event("input", { bubbles: true }));
   element.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+/** @returns {HTMLElement | null} */
 const dialog = () => document.querySelector("[role=dialog]");
+/** @param {ParentNode} root @param {string} label @returns {HTMLButtonElement | undefined} */
 const button = (root, label) => [...root.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
+/** @param {string} name @returns {FormField} */
 const field = (name) => document.querySelector(`#analysis-${name}`);
+/** @returns {HTMLInputElement} */
 const searchBox = () => document.querySelector('input[placeholder*="Search"]');
-const projectRows = () => [...document.querySelectorAll('[data-testid="affected-project-row"]')];
+/** @returns {HTMLElement[]} */
+const projectRows = () => [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-testid="affected-project-row"]'))];
+/** @param {HTMLElement} tr */
 const cveId = (tr) => tr.querySelector("td")?.innerText.trim().split(/\s/)[0] ?? "";
 const listRows = () => [...document.querySelectorAll("tr")].filter((tr) => /^[A-Z]+-\d/.test(cveId(tr)));
 
+// A row without a state line counts as "Not Set" only when it has no rating badge.
+/** @param {HTMLElement} element @returns {ProjectRow} */
 function parseRow(element) {
-  const [project, version = "", state = "Not Set"] = element.innerText.split("\n");
+  const [project, version = "", state = element.querySelector("button") ? "" : "Not Set"] = element.innerText.split("\n");
   return {
     project,
     version: version.replace(/ \(SNAPSHOT\)$/, ""),
     snapshot: version.endsWith("(SNAPSHOT)"),
     state,
-    ticked: element.querySelector("input").checked,
+    ticked: element.querySelector("input")?.checked === true,
     element,
   };
 }
@@ -44,6 +61,7 @@ async function closeCve() {
   await until(() => !dialog());
 }
 
+/** @param {string} text */
 async function search(text) {
   const box = searchBox();
   if (box.value === text) return;
@@ -51,17 +69,40 @@ async function search(text) {
   await wait(1500);
 }
 
-const filterButton = (label) => [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === label);
+/** @param {string} label @returns {HTMLButtonElement | undefined} */
+const filterButton = (label) => [.../** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll("main button"))].find((b) => b.textContent.trim() === label);
+/** @param {string} label */
 const pressed = (label) => filterButton(label)?.getAttribute("aria-pressed") === "true";
 
 // A saved rating can move the CVE out of the active filters. Each step widens them:
 // turn off the New and Aging toggles, then switch between Unaudited and Audited.
+// `undo` holds the button to click for each change, so restoreFilters can reverse it.
+/** @type {string[]} */
+const undo = [];
 const widenSteps = [
-  () => ["New", "Aging"].filter(pressed).forEach((label) => filterButton(label).click()),
-  () => filterButton(pressed("Unaudited") ? "Audited" : "Unaudited")?.click(),
+  () => ["New", "Aging"].filter(pressed).forEach((label) => {
+    filterButton(label).click();
+    undo.push(label);
+  }),
+  () => {
+    const from = pressed("Unaudited") ? "Unaudited" : "Audited";
+    const to = filterButton(from === "Unaudited" ? "Audited" : "Unaudited");
+    if (!to) return;
+    to.click();
+    undo.push(from);
+  },
 ];
 
+// Sets the filters back to how they were before openCve widened them.
+async function restoreFilters() {
+  if (!undo.length) return;
+  await closeCve();
+  for (const label of undo.splice(0).reverse()) filterButton(label)?.click();
+  await wait(500);
+}
+
 // Opens the rating dialog of one CVE and waits until its project rows are stable.
+/** @param {string} id @returns {Promise<HTMLElement | null>} */
 async function openCve(id) {
   await closeCve();
   const find = () => listRows().find((tr) => cveId(tr) === id);
@@ -88,6 +129,7 @@ async function openCve(id) {
   return row;
 }
 
+/** @param {ProjectRow} row @returns {Promise<SavedRating | null>} */
 async function loadRating(row) {
   const badge = row.element.querySelector("button");
   if (!badge) return null;
@@ -102,7 +144,9 @@ async function loadRating(row) {
 }
 
 // Groups the saved ratings of the open CVE by state, justification, response, and Details.
+/** @returns {Promise<(SavedRating & { rows: string[] })[]>} */
 async function savedRatings() {
+  /** @type {Map<string, SavedRating & { rows: string[] }>} */
   const groups = new Map();
   for (const row of projectRows().map(parseRow)) {
     const rating = await loadRating(row);

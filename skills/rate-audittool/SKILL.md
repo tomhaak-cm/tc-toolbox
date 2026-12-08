@@ -18,6 +18,8 @@ Rate every row that is ticked in the `Affected projects` list of a CVE, has stat
 | `kio-studio-*` | `kio-studio` |
 | `perso-plugin-*` | `persoplugin` |
 
+The tool lists some `persoplugin` projects as `perso-plguin-*`. `SCOPE` accepts this spelling too.
+
 `SCOPE` in `rat.mjs` holds this table with the lockfile of each repository. Change the scope there.
 
 Record every other ticked row as skipped with the reason "out of scope". The in-app triage guide asks for a dependency update instead of a snapshot rating. That rule does not apply to this skill.
@@ -34,7 +36,7 @@ Use the triage URL the user supplies. If the user does not supply a URL and the 
 
 - Run the browser scripts from `rat.mjs` with `sourcePath`. Never paste script code. Take an a11y snapshot only when a script returns an error about a missing control, and never pass `includeSnapshot: true`.
 - Pass the printed `result:` path as `filePath`. `node <skill-dir>/rat.mjs` with no arguments prints the commands.
-- `plan` prints the advisory summary, saved ratings, suggestions for matching dependency paths, local evidence, dependency paths, and imports at each ref. Use this output before you search by hand.
+- `plan` prints the advisory summary, the saved ratings, and suggested ratings. It also prints local evidence, dependency paths, and imports at each ref. Use this output before you search by hand.
 - Rating reads repositories and changes nothing. Read only the files that the evidence needs: the plan output, the Dockerfile, and the files that a dependency path names. Repository instruction files and handbooks govern code changes, so leave them unread.
 - Trace a package with `rat.mjs plan` or `lock-paths.mjs`, not with `pnpm install` or hand-written lockfile parsing.
 
@@ -62,7 +64,7 @@ Show the user the plan summary before you rate: the CVEs, the rows for each repo
 ## 3. Read each ref
 
 1. Read files at the ref with `git show <ref>:<path>` and search with `git grep <pattern> <ref> -- <path>`. These commands leave the working tree as it is.
-2. Switch the working tree only when a tool needs a checkout, for example `mvn dependency:tree`. Before you switch, run `git status --porcelain`. If the working tree has changes, skip the branch and tell the user. Never stash or discard changes.
+2. Switch the working tree only when a tool needs a checkout, for example `mvn dependency:tree`. Before you switch, run `git status --porcelain`. If the working tree has changes, skip the ref and tell the user. Never stash or discard changes.
 
 ## 4. Rate each CVE
 
@@ -100,8 +102,8 @@ If the evidence at the target ref supports the saved rating, reuse it. Update th
       "details": "<2 to 4 sentences>", "evidence": "<one fact verified at the target ref, with the scope from the plan>" }]
    ```
    Include `response` when the rating requires it. If the command prints errors, fix the groups and run the command again.
-4. Run `evaluate_script` with the printed `script:` as `sourcePath` and the printed `result:` as `filePath`. The script saves the groups in turn, reopens each CVE, and verifies all requested rows. If the CVE leaves the filtered list after the save, the script turns off `New` and `Aging` and switches between `Unaudited` and `Audited` until it finds the CVE. A group is done only when its entry in `results` has `"ok": true`.
-5. Run `node <skill-dir>/rat.mjs record <save result path>` to store the evidence for verified groups. If groups have `mismatches`, retry only those groups once and record the new result. If a group still has `"ok": false`, report the error.
+4. Run `evaluate_script` with the printed `script:` as `sourcePath` and the printed `result:` as `filePath`. The script saves the groups in turn. It reopens each CVE and verifies all requested rows. A saved rating can move the CVE out of the filtered list. Then the script turns off `New` and `Aging`, and switches between `Unaudited` and `Audited`. At the end, it sets the filters back. A group is done only when its entry in `results` has `"ok": true`.
+5. Run `node <skill-dir>/rat.mjs record <save result path>` to store the evidence for verified groups. If groups have `mismatches`, retry only those groups once and record the new result. If a group still has `"ok": false`, report the error. If `record` prints `Saved but not verified`, run `ratings --cve <id>` and compare the rows with the group. Report the result to the user.
 
 ## 6. Report
 
