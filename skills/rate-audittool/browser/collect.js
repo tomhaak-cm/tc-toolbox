@@ -1,5 +1,5 @@
-// Returns the in-scope ticked "Not Set" rows of each CVE in the triage list, with the saved ratings of the CVE.
-/** @param {{ cve?: string, scope: { prefixes: string[], subfolder: string }[] }} args */
+// Returns VENUS rows and saved ratings for each CVE in the triage list.
+/** @param {{ cve?: string, includeSet?: boolean, scope: { prefixes: string[], subfolder: string }[] }} args */
 async (args) => {
   if (document.body.innerText.includes("Sign in with Microsoft")) return { error: "login" };
   const guideCommit = /** @type {HTMLAnchorElement | null} */ (document.querySelector('a[href*="triage-guide.md"]'))?.href.match(/blob\/([0-9a-f]{40})\//)?.[1] ?? null;
@@ -19,11 +19,11 @@ async (args) => {
     const section = (from, to) => text.split(`${from}\n`)[1]?.split(`\n${to}`)[0]?.trim() ?? "";
     const rows = [];
     for (const row of projectRows().map(parseRow)) {
-      if (!row.ticked || row.state !== "Not Set") continue;
       const scope = args.scope.find((s) => s.prefixes.some((prefix) => row.project.startsWith(prefix)));
+      if (!scope) continue;
+      if (row.state === "Not Set" ? !row.ticked : !args.includeSet) continue;
       const entry = { project: row.project, version: row.version, snapshot: row.snapshot };
-      if (scope) rows.push({ ...entry, subfolder: scope.subfolder });
-      else skipped.push({ cve: id, ...entry, reason: "out of scope" });
+      rows.push({ ...entry, subfolder: scope.subfolder });
     }
     if (rows.length) {
       const references = [.../** @type {NodeListOf<HTMLAnchorElement>} */ (dialog().querySelectorAll("a[href^='http']"))].map((a) => a.href).filter((href) => !href.includes("dependency-track"));
@@ -34,7 +34,7 @@ async (args) => {
         overview: section("OVERVIEW", "AFFECTED COMPONENTS"),
         references: [...new Set(references)],
         rows,
-        saved: await savedRatings(),
+        saved: await savedRatings((row) => args.scope.some((s) => s.prefixes.some((prefix) => row.project.startsWith(prefix)))),
       });
     }
     await closeCve();

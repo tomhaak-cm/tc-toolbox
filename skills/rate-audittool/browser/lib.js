@@ -144,11 +144,12 @@ async function loadRating(row) {
 }
 
 // Groups the saved ratings of the open CVE by state, justification, response, and Details.
-/** @returns {Promise<(SavedRating & { rows: string[] })[]>} */
-async function savedRatings() {
+/** @param {(row: ProjectRow) => boolean} [include] @returns {Promise<(SavedRating & { rows: string[] })[]>} */
+async function savedRatings(include = () => true) {
   /** @type {Map<string, SavedRating & { rows: string[] }>} */
   const groups = new Map();
   for (const row of projectRows().map(parseRow)) {
+    if (!include(row)) continue;
     const rating = await loadRating(row);
     if (!rating) continue;
     const key = JSON.stringify(rating);

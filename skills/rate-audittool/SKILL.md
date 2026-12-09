@@ -1,6 +1,6 @@
 ---
 name: rate-audittool
-description: Rate unrated CVE findings in the CoreMedia Auditing Tool. Opens the triage page in a browser, collects the ticked projects with state "Not Set", analyzes each finding in the local repository checkout, and saves state, justification, and details. Use when asked to rate, triage, or audit CVEs in the auditing tool.
+description: Rate or reassess VENUS CVE findings in the CoreMedia Auditing Tool. Use when asked to rate, triage, or audit CVEs in the auditing tool.
 ---
 
 # Rate findings in the Auditing Tool
@@ -9,7 +9,9 @@ Run this skill in a parent folder that contains one subfolder for each repositor
 
 ## Scope
 
-Rate every row that is ticked in the `Affected projects` list of a CVE, has state `Not Set`, and belongs to one of these projects. Rate snapshot rows and release rows the same way.
+By default, rate ticked `Not Set` rows in the `Affected projects` list. When asked to reassess saved ratings, also collect rated VENUS rows, whether ticked or not. Rate snapshot rows and release rows the same way.
+
+VENUS projects are:
 
 | Project name | Subfolder |
 |---|---|
@@ -22,7 +24,7 @@ The tool lists some `persoplugin` projects as `perso-plguin-*`. `SCOPE` accepts 
 
 `SCOPE` in `rat.mjs` holds this table with the lockfile of each repository. Change the scope there.
 
-Record every other ticked row as skipped with the reason "out of scope". The in-app triage guide asks for a dependency update instead of a snapshot rating. That rule does not apply to this skill.
+Ignore all other projects. The in-app triage guide asks for a dependency update instead of a snapshot rating. That rule does not apply to this skill.
 
 ## Facts
 
@@ -55,11 +57,11 @@ If the session expires during the run, stop, ask the user to log in again, and t
 
 ## 2. Collect the work
 
-1. Run `node <skill-dir>/rat.mjs collect`. Add `--cve <id>` when the user names one CVE. The command prints the script path and the result path.
+1. Run `node <skill-dir>/rat.mjs collect`. Add `--cve <id>` when the user names one CVE. Add `--include-set` when the user asks to reassess saved ratings. The command prints the script path and the result path.
 2. Run `evaluate_script` with `sourcePath` set to the script path and `filePath` set to the result path.
 3. Run `node <skill-dir>/rat.mjs plan <result path> --root <parent folder>`. Keep the printed `plan:` path for `save`.
 
-Show the user the plan summary before you rate: the CVEs, the rows for each repository and ref, and the skipped rows.
+Show the user the plan summary before you rate: the CVEs, the rows for each repository and ref, and any collection errors.
 
 ## 3. Read each ref
 
@@ -107,4 +109,4 @@ If the evidence at the target ref supports the saved rating, reuse it. Update th
 
 ## 6. Report
 
-Give one table for each repository: CVE, project versions, state, justification, and the first sentence of the Details. List the skipped rows with the reason.
+Give one table for each repository: CVE, project versions, state, justification, and the first sentence of the Details. List any rows skipped because of errors.

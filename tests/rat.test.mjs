@@ -47,6 +47,42 @@ test("builds browser scripts that compile", () => {
   }
 });
 
+test("collects ticked unrated VENUS rows and optionally all rated VENUS rows", async () => {
+  const source = readFileSync(new URL("../skills/rate-audittool/browser/collect.js", import.meta.url), "utf8");
+  const rows = [
+    { project: "studio-client-a", version: "main", state: "Not Set", ticked: true },
+    { project: "studio-client-b", version: "main", state: "Not Set", ticked: false },
+    { project: "component-foundation-a", version: "main", state: "Not Affected", ticked: false },
+    { project: "perso-plguin-a", version: "main", state: "", ticked: true },
+    { project: "kio-plugin-workspace", version: "main", state: "Not Set", ticked: true },
+    { project: "kio-plugin-other", version: "main", state: "Not Affected", ticked: false },
+  ];
+  const scope = [
+    { prefixes: ["studio-client-"], subfolder: "cms" },
+    { prefixes: ["component-foundation-"], subfolder: "component-foundation" },
+    { prefixes: ["perso-plugin-", "perso-plguin-"], subfolder: "persoplugin" },
+  ];
+  const collect = vm.runInNewContext(`(${source})`, {
+    document: { body: { innerText: "" }, querySelector: () => null },
+    closeCve: async () => {},
+    openCve: async () => ({ querySelectorAll: () => [{}, { innerText: "HIGH" }] }),
+    dialog: () => ({ innerText: "OVERVIEW\nText\nAFFECTED COMPONENTS\ntar@1\nREFERENCES", querySelectorAll: () => [] }),
+    projectRows: () => rows,
+    parseRow: (row) => row,
+    savedRatings: async (include) => [{ rows: rows.filter((row) => row.state !== "Not Set" && include(row)).map((row) => row.project) }],
+    restoreFilters: async () => {},
+  });
+  const run = async (includeSet) => JSON.parse(JSON.stringify(await collect({ cve: "CVE-1", scope, includeSet })));
+  const normal = await run(false);
+  assert.deepEqual(normal.cves[0].rows.map((row) => row.project), ["studio-client-a"]);
+  assert.deepEqual(normal.cves[0].saved[0].rows, ["component-foundation-a", "perso-plguin-a"]);
+  assert.deepEqual(normal.skipped, []);
+  const reassess = await run(true);
+  assert.deepEqual(reassess.cves[0].rows.map((row) => row.project), [
+    "studio-client-a", "component-foundation-a", "perso-plguin-a",
+  ]);
+});
+
 test("prints rows, dependency roots, and skipped rows", () => {
   const lock = "importers:\n\n  .:\n    devDependencies:\n      build:\n        specifier: ^1\n        version: 1.0.0\n\nsnapshots:\n\n  build@1.0.0:\n    dependencies:\n      tar: 7.5.24\n\n  tar@7.5.24: {}\n";
   const collected = {
@@ -196,6 +232,8 @@ test("isolates runs and records only verified evidence after saving", (t) => {
   const collectA = outputPath(cli("collect"), "result");
   const collectB = outputPath(cli("collect"), "result");
   assert.notEqual(path.dirname(collectA), path.dirname(collectB));
+  const reassess = outputPath(cli("collect", "--include-set", "--cve", "CVE-1"), "script");
+  assert.match(readFileSync(reassess, "utf8"), /"cve":"CVE-1","includeSet":true/);
   const planFor = (file, component) => {
     const cves = [{ id: valid.cve, severity: "HIGH", components: `${component}@1.0.0`, overview: "", references: [], rows: [] }];
     writeJson(file, { cves, skipped: [] });

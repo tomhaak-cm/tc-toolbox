@@ -445,7 +445,8 @@ export function readResult(text) {
 }
 
 const HELP = `Usage:
-  node rat.mjs collect [--cve <id>]        Write the collect script. Omit --cve to read the whole triage list.
+  node rat.mjs collect [--cve <id>] [--include-set]
+                                           Collect ticked Not Set rows. --include-set also collects saved VENUS rows.
   node rat.mjs plan <collect-result> [--root <dir>]
                                            Resolve Git refs and print the dependency paths of each row.
   node rat.mjs ratings --cve <id>          Write the script that reads the saved ratings of a CVE.
@@ -470,12 +471,13 @@ function main(argv) {
       justification: { type: "string" }, response: { type: "string" }, details: { type: "string" },
       "details-file": { type: "string" }, approved: { type: "boolean" }, root: { type: "string" },
       evidence: { type: "string" }, groups: { type: "string" }, plan: { type: "string" },
+      "include-set": { type: "boolean" },
     },
   });
   const [command, file] = positionals;
   if (command === "collect") {
     const dir = runDir();
-    const script = writeScript("collect", { cve: values.cve, scope: SCOPE.map(({ prefixes, subfolder }) => ({ prefixes, subfolder })) }, dir);
+    const script = writeScript("collect", { cve: values.cve, includeSet: values["include-set"], scope: SCOPE.map(({ prefixes, subfolder }) => ({ prefixes, subfolder })) }, dir);
     console.log(`script: ${script}\nresult: ${path.join(dir, "result.json")}`);
   } else if (command === "plan" && file) {
     const components = {};
@@ -484,7 +486,7 @@ function main(argv) {
     writeFileSync(planFile, JSON.stringify({ components }));
     process.stdout.write(`${output}\nplan: ${planFile}\n`);
   } else if (command === "ratings" && values.cve) {
-    console.log(`script: ${writeScript("ratings", { cve: values.cve })}`);
+    console.log(`script: ${writeScript("ratings", { cve: values.cve, scope: SCOPE })}`);
   } else if (command === "save") {
     if (!values.plan) throw new Error("--plan is required. Pass the file printed by plan.");
     const input = values.groups

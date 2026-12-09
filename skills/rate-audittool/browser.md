@@ -8,7 +8,7 @@
 
 | Command | Result |
 |---|---|
-| `node rat.mjs collect [--cve <id>]` | Collects in-scope ticked `Not Set` rows, saved ratings, and skipped rows. Returns `{ error: "login" }` if the page asks for login. |
+| `node rat.mjs collect [--cve <id>] [--include-set]` | Collects ticked `Not Set` VENUS rows. `--include-set` also collects rated VENUS rows, whether ticked or not. Returns `{ error: "login" }` if the page asks for login. |
 | `node rat.mjs plan <collect-result> --root <parent>` | Prints the Git ref and dependency paths for each row and a `plan:` file path. |
 | `node rat.mjs ratings --cve <id>` | Reads saved ratings for one CVE. Returns `{ groups, unrated }`. |
 | `node rat.mjs save --plan <plan-file> --groups <file>` | Creates a script to submit and verify each rating group. Returns `{ runId, ok, results }`. |

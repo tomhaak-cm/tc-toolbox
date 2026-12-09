@@ -1,7 +1,7 @@
 # rate-audittool
 
-This skill rates unrated CVE findings in the CoreMedia Auditing Tool.
-It opens the triage page in a browser and finds the affected projects with state `Not Set`.
+This skill rates or reassesses VENUS CVE findings in the CoreMedia Auditing Tool.
+It opens the triage page in a browser and finds the affected projects.
 It analyzes each finding in the local checkout and saves state, justification, and details.
 
 ## Requirements
@@ -22,7 +22,8 @@ It analyzes each finding in the local checkout and saves state, justification, a
 4. Read the collected list of findings.
 5. Approve each `Exploitable` rating before the skill saves it, because customers can read the details.
 
-The skill rates the ticked `Not Set` rows of the `studio-client-*`, `component-foundation-*`, `kio-studio-*`, and `perso-plugin-*` projects, snapshots included. It skips all other projects.
+VENUS projects are `studio-client-*`, `component-foundation-*`, `kio-studio-*`, and `perso-plugin-*`. The tool also lists some `perso-plugin-*` projects as `perso-plguin-*`. The skill ignores all other projects.
+By default, the skill rates ticked `Not Set` rows, snapshots included. When asked to reassess saved ratings, it also collects rated VENUS rows, whether ticked or not.
 It reads the CVEs with a script. It reads each project version at its Git ref with `git show` and `git grep`. Thus it does not switch branches. It switches a branch only when a tool needs a checkout. It does this only in a clean working tree.
 The skill puts rows into one rating group only when their evidence supports the same rating. It reopens the CVE after each save, verifies each row, and records verified evidence outside Git.
 

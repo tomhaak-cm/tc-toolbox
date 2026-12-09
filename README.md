@@ -10,7 +10,7 @@ Each skill folder contains its documentation:
 | [copilot-delegate](skills/copilot-delegate/README.md) | Delegate tasks across available Copilot models |
 | [fix-cves](skills/fix-cves/SKILL.md) | Triage dependency advisories and review upgrade decisions |
 | [improve-codebase-general](skills/improve-codebase-general/README.md) | Find opportunities to improve code structure |
-| [rate-audittool](skills/rate-audittool/README.md) | Rate unrated CVE findings in the Auditing Tool from the local checkouts |
+| [rate-audittool](skills/rate-audittool/README.md) | Rate or reassess VENUS CVE findings in the Auditing Tool from the local checkouts |
 | [ste-focus](skills/ste-focus/README.md) | Write short, clear, scannable answers in Simple English without AI slop |
 
 The `tools/` folder contains standalone scripts. They are not skills:
