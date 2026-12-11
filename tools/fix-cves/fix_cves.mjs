@@ -13,6 +13,8 @@ const USAGE = `Usage: node fix_cves.mjs [PACKAGE_DIR] [options]
   --audit-only      Report findings without installing or changing dependencies
   --allow-major     Approve major upgrades, including 0.x minor upgrades
   --allow-override  Approve pnpm overrides as a last resort
+  --min-severity LEVEL
+                    Lowest severity to repair: low, moderate, high, critical (default: low)
   --registry URL    Audit registry (default: https://registry.npmjs.org/)
   --fallback-registry URL
                     Retry failed audits with this registry
@@ -23,7 +25,9 @@ const REGISTRY = "https://registry.npmjs.org/";
 const PACKAGE = /^(?:@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]*$/i;
 const GHSA = /^GHSA-[\da-z]{4}-[\da-z]{4}-[\da-z]{4}$/i;
 const DEP_FIELDS = ["dependencies", "devDependencies", "optionalDependencies"];
-const severe = (a) => a.severity === "high" || a.severity === "critical";
+const SEVERITIES = ["low", "moderate", "high", "critical"];
+let minSeverity = "low";
+const severe = (a) => SEVERITIES.indexOf(a.severity) >= SEVERITIES.indexOf(minSeverity);
 const unique = (values) => [...new Set(values)].sort();
 const clean = (s) => String(s).replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 const html = (s) => String(s).replace(/[&<>"']/g, (c) => ({
@@ -324,7 +328,7 @@ function repair(project, options, report, log) {
       if (risk === "major" && !options.allowMajor) {
         reason = `${label} needs major upgrade approval (--allow-major): ${change}.`;
       } else if ([...next].some(([key, a]) => severe(a) && !severe(current.get(key) ?? {}))) {
-        reason = `${label} introduces a new high or critical advisory.`;
+        reason = `${label} introduces a new advisory with severity ${minSeverity} or higher.`;
       } else if (!helps) {
         reason = `${label} did not remove an advisory or affected path.`;
       }
@@ -399,7 +403,7 @@ function repair(project, options, report, log) {
         overrideReason = "Skipped overrides because pnpm cannot exclude noneligible advisories by GitHub advisory ID.";
       } else {
         const result = attempt(() => {
-          run(["audit", "--fix", "--audit-level", "high", `--registry=${options.registry}`,
+          run(["audit", "--fix", "--audit-level", minSeverity, `--registry=${options.registry}`,
             ...unique(ignored).map((id) => `--ignore=${id}`)], { codes: [0, 1] });
           install(false);
         }, "Applied an approved pnpm override. Notify upstream and create a CMS ticket to remove it",
@@ -507,6 +511,7 @@ async function main() {
       "audit-only": { type: "boolean" },
       "allow-major": { type: "boolean" },
       "allow-override": { type: "boolean" },
+      "min-severity": { type: "string" },
       registry: { type: "string" },
       "fallback-registry": { type: "string" },
       out: { type: "string" },
@@ -514,6 +519,8 @@ async function main() {
   });
   if (values.help) return console.log(USAGE.trimEnd());
   if (positionals.length > 1) throw new Error("Specify one package directory.");
+  minSeverity = values["min-severity"] === "medium" ? "moderate" : values["min-severity"] ?? "low";
+  if (!SEVERITIES.includes(minSeverity)) throw new Error(`Specify --min-severity as ${SEVERITIES.join(", ")}.`);
   const registry = httpUrl(values.registry ?? REGISTRY);
   if (!registry || registry.search || registry.hash) throw new Error("Specify an HTTP(S) registry URL without credentials.");
   const fallbackRegistry = values["fallback-registry"] === undefined

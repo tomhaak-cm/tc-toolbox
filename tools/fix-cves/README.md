@@ -1,6 +1,6 @@
 # Fix CVEs
 
-`fix_cves.mjs` attempts to fix high and critical dependency advisories.
+`fix_cves.mjs` attempts to fix dependency advisories. By default, it repairs all severities from `low` to `critical`.
 It accepts a standalone npm or pnpm project, a workspace root, or a workspace member.
 For a workspace member, it audits and repairs the complete shared lockfile.
 
@@ -32,18 +32,19 @@ An audit sends dependency names and versions to the selected registry. For priva
 | `--fallback-registry URL` | Retry a failed audit with this registry. Use only if you approve sending dependency names and versions to it |
 | `--allow-major` | Approve major upgrades. A minor change in `0.x` also requires this approval |
 | `--allow-override` | Approve a pnpm override after normal upgrades fail. Major upgrades still require separate approval |
+| `--min-severity LEVEL` | Repair only advisories with this severity or higher: `low`, `moderate`, `high`, or `critical`. `medium` is an alias for `moderate`. The default is `low` |
 
 ## Repair order
 
-1. Audit the lockfile. Skip advisories with lower severity.
+1. Audit the lockfile. Skip advisories below the minimum severity.
 2. If pnpm reports no patched version, leave the advisory open.
 3. Install from the existing lockfile with lifecycle scripts disabled.
 4. Update the affected package within the declared ranges. Deduplicate the dependency tree and audit it again.
 5. If the advisory remains, use `pnpm why` or `npm explain` to find its dependents. Try updates breadth-first.
-6. If approved, try `pnpm audit --fix` as a last resort for patchable high and critical advisories.
+6. If approved, try `pnpm audit --fix` as a last resort for patchable advisories at or above the minimum severity.
 
 The script keeps an update only if it removes an advisory or reduces its affected paths.
-It restores rejected changes. An update that introduces a high or critical advisory does not qualify.
+It restores rejected changes. An update that introduces an advisory at or above the minimum severity does not qualify.
 npm does not tell the script which version patches an individual advisory. The script can still try a range-compatible update.
 The script does not force npm resolutions.
 
@@ -55,8 +56,8 @@ If the lookup fails, the report still shows the advisory ID.
 
 | Exit code | Meaning |
 |---|---|
-| `0` | No high or critical advisory remains |
-| `1` | At least one high or critical advisory remains |
+| `0` | No advisory at or above the minimum severity remains |
+| `1` | At least one advisory at or above the minimum severity remains |
 | `2` | The run did not complete |
 
 Review the dependency changes and run the project checks before you submit a fix branch.

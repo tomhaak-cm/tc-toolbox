@@ -219,7 +219,7 @@ test("audit-only and findings without a patch leave dependencies alone", (t) => 
 test("unapproved breaking upgrades, regressions, and failed updates restore dependency files", (t) => {
   for (const [mode, reason] of [
     ["major", /major upgrade approval.*problem: 0.1.1 -&gt; 0.2.0/],
-    ["regression", /introduces a new high or critical advisory/],
+    ["regression", /introduces a new advisory with severity low or higher/],
     ["failed-update", /exit 42/],
   ]) {
     const { run, memberManifest } = fixture(t, mode);
@@ -242,15 +242,24 @@ test("a failed verification audit restores the lockfile and marks the report inc
 
 test("pnpm last resort needs explicit override and breaking-upgrade approval", (t) => {
   const { run } = fixture(t, "override-major");
-  assert.doesNotMatch(run().stdout, /> pnpm audit --fix/);
-  const denied = run("--allow-override");
+  assert.doesNotMatch(run("--min-severity", "high").stdout, /> pnpm audit --fix/);
+  const denied = run("--allow-override", "--min-severity", "high");
   assert.equal(denied.status, 1);
   assert.equal(denied.lock, "original");
   assert.equal(denied.config, "packages:\n  - app\n");
-  const accepted = run("--allow-override", "--allow-major");
+  const accepted = run("--allow-override", "--allow-major", "--min-severity", "high");
   assert.equal(accepted.status, 0, accepted.stdout);
-  assert.match(accepted.stdout, /audit --fix.*--ignore=GHSA-2222-2222-3333/);
+  assert.match(accepted.stdout, /audit --fix --audit-level high.*--ignore=GHSA-2222-2222-3333/);
   assert.match(accepted.report, /approved pnpm override.*CMS ticket/);
   assert.doesNotMatch(accepted.report, /unrelated/);
   assert.equal(accepted.config, "override");
+});
+
+test("the minimum severity defaults to low and filters lower advisories", (t) => {
+  const { run } = fixture(t, "override");
+  assert.match(run("--audit-only").stdout, /Open: unrelated \[moderate\]/);
+  assert.doesNotMatch(run("--audit-only", "--min-severity", "high").stdout, /unrelated/);
+  const invalid = spawnSync(process.execPath, [cli, "--min-severity", "info"], { encoding: "utf8" });
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /--min-severity/);
 });

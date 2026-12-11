@@ -17,7 +17,7 @@ The `tools/` folder contains standalone scripts. They are not skills:
 
 | Tool | Purpose |
 |---|---|
-| [fix-cves](tools/fix-cves/README.md) | Repair high and critical npm and pnpm audit findings and write an HTML report |
+| [fix-cves](tools/fix-cves/README.md) | Repair npm and pnpm audit findings (default: all severities) and write an HTML report |
 
 The `hooks/` folder contains Copilot CLI hooks:
 

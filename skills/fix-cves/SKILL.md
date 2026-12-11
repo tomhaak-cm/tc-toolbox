@@ -1,12 +1,12 @@
 ---
 name: fix-cves
-description: Repair high or critical npm or pnpm dependency advisories. Use when asked to triage open CVEs, upgrade affected dependencies, or review a proposed override.
+description: Repair npm or pnpm dependency advisories of all severities. Use when asked to triage open CVEs, upgrade affected dependencies, or review a proposed override.
 ---
 
 # Fix dependency advisories
 
 1. Read the [CLI guide](../../tools/fix-cves/README.md). Check that the target branch is current.
-2. Run `fix_cves.mjs` against the requested package. Start without major upgrade or override approval.
+2. Run `fix_cves.mjs` against the requested package. Start without major upgrade or override approval. Use `--min-severity` only if the user asks for a severity threshold.
 3. Read the HTML report. For each open advisory, use the matching action:
 
 | Result | Action |
