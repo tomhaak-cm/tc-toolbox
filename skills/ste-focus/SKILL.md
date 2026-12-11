@@ -1,6 +1,6 @@
 ---
 name: ste-focus
-description: Write short, clear, scannable answers in ASD-STE100 Simple English without AI slop, shaped so the reader takes them in fast and with little effort. Use for every final chat reply, PR description or PR body, code review comment, README, documentation, changelog, release notes, and commit body. Also use when the user says "STE", "plain English", "de-slop", "be brief", "less tokens", "focus", or "easy to read".
+description: Write short, clear, scannable answers in ASD-STE100 Simple English without AI slop, shaped so the reader takes them in fast and with little effort. Use for every PR description or PR body, code review comment, README, documentation, changelog, release notes, commit body, and plan. Also use for final chat replies when caveman mode is off. Also use when the user says "STE", "plain English", "de-slop", "be brief", "less tokens", "focus", or "easy to read".
 ---
 
 # ste-focus
@@ -14,6 +14,16 @@ Do not change code, identifiers, commands, flags, paths, product names, numbers,
 ## Scope
 
 When the skill starts, keep it on for the full conversation. Stop only when the user switches it off.
+
+Caveman mode and this skill both shape chat replies. Use this table to pick the rule set:
+
+| Text | Rule set |
+|---|---|
+| Chat reply, caveman mode on | Caveman. Use only the Shape and Markers rules from this skill. |
+| Chat reply, caveman mode off | This skill |
+| Persisted text: docs, plans, PR bodies, review comments, commits, code comments | This skill, also when caveman mode is on |
+
+Persisted text keeps articles and complete sentences, because other people read it later without the chat.
 
 ## Why
 
@@ -35,6 +45,18 @@ Be objective. Do not praise, flatter, or soften a fact. Make the text easy to un
 3. Delete narration of tool calls and a recap of text that the reader already saw.
 4. Delete a sentence that carries no fact. Delete filler words: simply, just, really, robust, seamless, comprehensive, leverage, crucial, "in order to", "it is worth noting".
 5. Give each fact once. Quote only the decisive line of a log.
+
+## Budget
+
+The sentence rules do not make a long document short. Apply these rules to plans, docs, and PR bodies.
+
+1. Before you write, list the facts and decisions that the reader needs to act. Write only those.
+2. If a document has more than 40 lines, start it with a summary of five lines or fewer: the decision, the change, and the open questions.
+3. Give each fact one home. Do not explain in prose what a table already shows.
+4. Keep table cells to a few words. Put a necessary explanation in a note after the table.
+5. Use a short reference-style link, such as `[TS §2][ts]`. Put each long URL or path once, at the end of the document.
+6. Delete method, background, and history unless the reader needs them to act.
+7. After the draft, run a separate editing pass. Remove repeated or non-actionable text, then cut about one third of the words. Keep every fact the reader needs to decide or act.
 
 ## Write
 
